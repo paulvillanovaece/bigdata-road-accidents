@@ -4,7 +4,7 @@
 
 Connectez-vous au Datalab, lancez `vscode-pyspark` avec le stockage S3 activé puis ouvrez son terminal Bash. Dans **Mes fichiers**, relevez le bucket accessible. Affichez le namespace depuis le service ou l’interface si le script ne le résout pas. Le catalogue et les images peuvent varier selon l’instance Onyxia. [Catalogue Onyxia](https://github.com/InseeFrLab/helm-charts-interactive-services) · [Stockage SSPCloud](https://docs.sspcloud.fr/en/content/storage.html)
 
-Après autorisation et publication du dépôt, lancez :
+Depuis le dépôt public, lancez :
 
 ```bash
 git clone https://github.com/paulvillanovaece/bigdata-road-accidents.git
@@ -12,20 +12,22 @@ cd bigdata-road-accidents
 git rev-parse --short HEAD
 ```
 
-Avant publication, transférez une archive locale des seuls fichiers destinés au dépôt dans votre service, puis extrayez-la dans un nouveau dossier. Onyxia ne dépend pas d’un dépôt distant pour exécuter les scripts. Les commandes de création d’archive figurent dans [PUBLICATION.md](PUBLICATION.md).
+Le pipeline peut également être exécuté depuis une copie locale complète du dépôt.
 
 ## 2. Dépendances et prévol
 
 ```bash
 python --version
 java -version
+mkdir -p "$HOME/work/baac-tmp"
+export TMPDIR="$HOME/work/baac-tmp"
 python -m venv .venv-onyxia
 .venv-onyxia/bin/python -m pip install -r requirements-onyxia.txt
 export BAAC_RUN_ID=gr05-01
 bash src/onyxia.sh preflight
 ```
 
-Utilisez l’image ou un interpréteur Python 3.13. Si le binaire disponible se nomme `python3.13`, remplacez `python -m venv` par `python3.13 -m venv`. Java 17 ou 21 est nécessaire. Le code utilise des API Spark 4.0, dont `Column.try_cast`. La venv installe PySpark 4.0.1, DuckDB 1.4.3 et AWS CLI 1.42.0. Spark utilise le Hadoop 3.4.1 de PySpark et résout `org.apache.hadoop:hadoop-aws:3.4.1` avec ses dépendances Maven au premier lancement. Python 3.13, Java 17 et les calculs Spark et DuckDB ont été validés localement sous Linux WSL2. L’image réelle, l’accès Maven depuis le pod et l’intégration S3 restent à vérifier dans Onyxia. [PySpark 4.0.1](https://spark.apache.org/docs/4.0.1/api/python/getting_started/install.html) · [Hadoop S3A 3.4.1](https://hadoop.apache.org/docs/r3.4.1/hadoop-aws/tools/hadoop-aws/index.html) · [AWS CLI 1.42.0](https://pypi.org/project/awscli/1.42.0/)
+Utilisez l’image ou un interpréteur Python 3.13. Si le binaire disponible se nomme `python3.13`, remplacez `python -m venv` par `python3.13 -m venv`. Java 17 ou 21 est nécessaire. Le code utilise des API Spark 4.0, dont `Column.try_cast`. La venv installe PySpark 4.0.1, DuckDB 1.4.3 et AWS CLI 1.42.0. Spark utilise le Hadoop 3.4.1 de PySpark et résout `org.apache.hadoop:hadoop-aws:3.4.1` avec ses dépendances Maven au premier lancement. Python 3.13, Java 17 et les calculs Spark et DuckDB ont été validés localement sous Linux WSL2. Le run `gr05-01` du 11 décembre 2026 a également validé la chaîne sur Onyxia avec Python 3.13.15 et Java 21 (voir les [preuves](evidence/) et le [bilan](data/PIPELINE.md)). [PySpark 4.0.1](https://spark.apache.org/docs/4.0.1/api/python/getting_started/install.html) · [Hadoop S3A 3.4.1](https://hadoop.apache.org/docs/r3.4.1/hadoop-aws/tools/hadoop-aws/index.html) · [AWS CLI 1.42.0](https://pypi.org/project/awscli/1.42.0/)
 
 Si le prévol signale une variable absente, configurez seulement les paramètres nécessaires avec les valeurs de votre service :
 
@@ -59,6 +61,19 @@ export PATH="$JAVA_HOME/bin:$PATH"
 export BAAC_RUN_ID=gr05-01
 bash src/onyxia.sh preflight
 ```
+
+### Réglages validés sur le service Onyxia du groupe
+
+Le service du run `gr05-01` était limité à 2 CPU et 2000 Mi de mémoire. Les réglages suivants ont permis de terminer les traitements ; adaptez le bucket à vos droits et vérifiez le stockage dans Mes fichiers.
+
+```bash
+export BAAC_S3_ENDPOINT="$AWS_ENDPOINT_URL"
+export BAAC_BUCKET="$KUBERNETES_NAMESPACE"
+export SPARK_DRIVER_MEMORY=512m
+export JAVA_TOOL_OPTIONS='-XX:+UseSerialGC -XX:ReservedCodeCacheSize=64m -XX:MaxMetaspaceSize=256m -Xss512k'
+```
+
+Sur cette instance, `AWS_ENDPOINT_URL` contenait l'endpoint S3. Le répertoire temporaire sur `~/work` évite de saturer le disque temporaire lors de l'installation. Les réglages JVM ci-dessus ont résolu les arrêts OOMKilled observés. Spark fonctionne dans un seul pod en mode `local[2]` et non sur plusieurs nœuds. Pour les autres environnements, ces réglages ne sont pas forcément nécessaires.
 
 ## 3. Recréer le Bronze dans un clone neuf
 
