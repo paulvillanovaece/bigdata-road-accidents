@@ -1,0 +1,57 @@
+{
+  "seed": 42,
+  "accidents": 7000,
+  "bronze_total_bytes": 4346057,
+  "source": {
+    "Caract_2024.csv": {
+      "bytes": 6538156,
+      "rows": 54402,
+      "sha256": "45a69360aeb566f9065e079c5e9840fb1068e71cd4e6fcc34cb9fdcaff04b391",
+      "url": "https://static.data.gouv.fr/resources/bases-de-donnees-annuelles-des-accidents-corporels-de-la-circulation-routiere-annees-de-2005-a-2024/20251021-115900/caract-2024.csv",
+      "downloaded_at": "2026-12-10T22:49:49.9109701+01:00"
+    },
+    "Lieux_2024.csv": {
+      "bytes": 7070795,
+      "rows": 70248,
+      "sha256": "a500a44b4efdb18f80de31c2ebde48c682b050667b7b1348671caeec736c8f09",
+      "url": "https://static.data.gouv.fr/resources/bases-de-donnees-annuelles-des-accidents-corporels-de-la-circulation-routiere-annees-de-2005-a-2024/20251021-115812/lieux-2024.csv",
+      "downloaded_at": "2026-12-10T22:49:55.2568029+01:00"
+    },
+    "Vehicules_2024.csv": {
+      "bytes": 6369908,
+      "rows": 92678,
+      "sha256": "40261a1d5ac034aa6e8193a97a2f89cae31ef3492b7f3b264122d6e868daff8d",
+      "url": "https://static.data.gouv.fr/resources/bases-de-donnees-annuelles-des-accidents-corporels-de-la-circulation-routiere-annees-de-2005-a-2024/20251107-100240/vehicules-2024.csv",
+      "downloaded_at": "2026-12-10T22:49:59.5108655+01:00"
+    },
+    "Usagers_2024.csv": {
+      "bytes": 13843733,
+      "rows": 125187,
+      "sha256": "4e05cea88d5aa04a16092335310d4a5591e11802a94aaeeff75c6697dfaab5a0",
+      "url": "https://static.data.gouv.fr/resources/bases-de-donnees-annuelles-des-accidents-corporels-de-la-circulation-routiere-annees-de-2005-a-2024/20251021-115506/usagers-2024.csv",
+      "downloaded_at": "2026-12-10T22:50:08.5398480+01:00"
+    }
+  },
+  "bronze": {
+    "Caract_2024.csv": {
+      "bytes": 843103,
+      "rows": 7000,
+      "sha256": "52af1569e1cf20107c95dc9d261bf3453651d534e8364928d2b827d4d3b9caf1"
+    },
+    "Lieux_2024.csv": {
+      "bytes": 911744,
+      "rows": 9047,
+      "sha256": "6c925e2dd9f64de5e216c6ae8bc0b9780be2f1e9bd6bddd3380c28e1c684bf3a"
+    },
+    "Vehicules_2024.csv": {
+      "bytes": 824777,
+      "rows": 12001,
+      "sha256": "d35f74eb68d8a67332fbaaa89bf08b6c0125dfbf6a72862a40db5886469fa3f6"
+    },
+    "Usagers_2024.csv": {
+      "bytes": 1766433,
+      "rows": 15967,
+      "sha256": "4520c384718b92197f085f17044f42fc496013bc0c4f751b9d6d721264705c2e"
+    }
+  }
+}
