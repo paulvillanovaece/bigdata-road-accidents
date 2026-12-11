@@ -20,7 +20,9 @@ Sous Windows, nous passons par WSL avec [run_wsl.sh](../src/run_wsl.sh) : `wsl -
 
 `03_pipeline.py --stage silver` refait seulement le Silver et l'audit, `--stage gold` refait seulement le Gold à partir d'un Silver complet. Si une écriture est coupée, on relance la même étape, qui écrase la sortie précédente, et on attend qu'elle réussisse avant de lire les résultats. Les scripts DuckDB acceptent `--bronze` et `--gold` pour vérifier des copies récupérées ailleurs, c'est ce que fait `src/onyxia.sh verify`.
 
-Sur Onyxia, `src/onyxia.sh` renseigne `BAAC_BRONZE`, `BAAC_SILVER`, `BAAC_GOLD` et `BAAC_QUALITY` avec quatre préfixes `s3a://` distincts et charge le connecteur `hadoop-aws` 3.4.1, qui correspond au Hadoop fourni avec PySpark 4.0.1. On utilise les identifiants S3 temporaires injectés par le service, ils ne sont écrits nulle part dans le dépôt. Le détail est dans [ONYXIA.md](../ONYXIA.md). Cette partie n'a pas encore été testée sur Onyxia.
+Sur Onyxia, `src/onyxia.sh` renseigne `BAAC_BRONZE`, `BAAC_SILVER`, `BAAC_GOLD` et `BAAC_QUALITY` avec quatre préfixes `s3a://` distincts et charge le connecteur `hadoop-aws` 3.4.1, qui correspond au Hadoop fourni avec PySpark 4.0.1. On utilise les identifiants S3 temporaires injectés par le service, ils ne sont écrits nulle part dans le dépôt. Le détail est dans [ONYXIA.md](../ONYXIA.md).
+
+Nous avons fait tourner toute la chaîne sur Onyxia le 11 décembre (run `gr05-01`, namespace `user-f-baourir-ece`, service `vscode-pyspark` avec Python 3.13.15 et Java 21), les captures sont dans [evidence/](../evidence/). Il a fallu trois réglages. Sur notre instance, l'endpoint S3 est dans `AWS_ENDPOINT_URL` et aucun bucket n'est fourni par défaut, donc on exporte `BAAC_S3_ENDPOINT=$AWS_ENDPOINT_URL` et `BAAC_BUCKET=$KUBERNETES_NAMESPACE`. Il faut aussi mettre `TMPDIR` sur le disque persistant (`~/work`) avant d'installer les dépendances : sinon le téléchargement de PySpark remplit le disque temporaire du nœud et le pod est évincé. Enfin, le conteneur est limité à 2000 Mi de mémoire, dont environ 1,2 Go déjà pris par VS Code, et Spark se faisait tuer (OOMKilled) avec le driver par défaut. On l'a lancé avec `SPARK_DRIVER_MEMORY=512m` et `JAVA_TOOL_OPTIONS='-XX:+UseSerialGC -XX:ReservedCodeCacheSize=64m -XX:MaxMetaspaceSize=256m -Xss512k'`.
 
 ## Silver
 
@@ -73,14 +75,18 @@ L'échantillon réel ne contient ni accident sur plusieurs catégories de route 
 
 On chronomètre la même agrégation, le nombre d'usagers par code de gravité et le nombre d'usagers graves, sur les 15 967 lignes d'usagers lues soit depuis le CSV, soit depuis une conversion Parquet Snappy du même contenu. Le Parquet garde les colonnes en texte, pour ne mesurer que le format de stockage et pas le typage du Silver. Spark tourne en `local[1]` et DuckDB sur un seul thread. Chaque configuration a un échauffement puis cinq mesures, de l'ouverture du fichier jusqu'à la récupération du résultat. Le démarrage de la JVM et la conversion en Parquet ne sont pas chronométrés, et aucun cache de DataFrame n'est activé. Les quatre configurations trouvent les mêmes effectifs, dont 420 tués et 2 334 blessés hospitalisés.
 
-Nous avons fait deux séries avec Python 3.13.18, Java 17.0.21.1, Spark 4.0.1 et DuckDB 1.4.3. La première, le 10 décembre, sur un PC Windows (i7-13700H, 20 processeurs logiques, 16,9 Go de RAM) dans Ubuntu WSL2, avec les données sur le disque Windows monté dans WSL. La seconde, le 11 décembre, sur une machine virtuelle Ubuntu 24.04 avec 2 processeurs logiques et les données sur son disque local. Les temps sont des médianes en millisecondes, avec le minimum et le maximum entre parenthèses.
+Nous avons fait trois séries avec Spark 4.0.1 et DuckDB 1.4.3. La première, le 10 décembre, sur un PC Windows (i7-13700H, 20 processeurs logiques, 16,9 Go de RAM) dans Ubuntu WSL2, avec Python 3.13.18, Java 17.0.21.1 et les données sur le disque Windows monté dans WSL. La deuxième, le 11 décembre, sur une machine virtuelle Ubuntu 24.04 avec 2 processeurs logiques, les mêmes versions et les données sur son disque local. La troisième, le 11 décembre aussi, dans notre pod Onyxia limité à 2 processeurs et 2000 Mi de mémoire, avec Python 3.13.15, Java 21.0.12 et les réglages mémoire de la JVM décrits plus haut. Là, `onyxia.sh benchmark` copie d'abord le Bronze depuis S3 sur le disque du pod, donc la latence S3 n'est pas comptée. Le script affiche 24 processeurs logiques, mais c'est le nombre du nœud, pas la limite du conteneur. Les temps sont des médianes en millisecondes, avec le minimum et le maximum entre parenthèses.
 
-| Moteur | WSL2, CSV | WSL2, Parquet | Linux, CSV | Linux, Parquet |
-|---|---:|---:|---:|---:|
-| DuckDB 1.4.3 | 89,0 (82,9 à 94,8) | 54,5 (50,0 à 61,4) | 39,1 (37,3 à 42,6) | 3,1 (3,0 à 3,1) |
-| Spark SQL 4.0.1 | 833,2 (741,4 à 938,3) | 829,0 (623,8 à 1 649,0) | 376,6 (349,5 à 458,5) | 333,6 (310,6 à 450,6) |
+| Environnement | Moteur | CSV | Parquet |
+|---|---|---:|---:|
+| WSL2 | DuckDB | 89,0 (82,9 à 94,8) | 54,5 (50,0 à 61,4) |
+| WSL2 | Spark SQL | 833,2 (741,4 à 938,3) | 829,0 (623,8 à 1 649,0) |
+| VM Linux | DuckDB | 39,1 (37,3 à 42,6) | 3,1 (3,0 à 3,1) |
+| VM Linux | Spark SQL | 376,6 (349,5 à 458,5) | 333,6 (310,6 à 450,6) |
+| Onyxia | DuckDB | 159,5 (138,4 à 160,6) | 5,9 (5,8 à 6,0) |
+| Onyxia | Spark SQL | 888,5 (825,7 à 1 153,5) | 819,6 (733,6 à 1 050,0) |
 
-Le CSV des usagers pèse 1 766 433 octets et le Parquet Snappy 271 900 octets, soit 84,6 % de moins. Avec DuckDB, le Parquet est toujours plus rapide : la médiane baisse de 39 % sous WSL2 et elle est plus de 10 fois plus petite sous Linux. On pense que l'écart entre les deux séries vient surtout de la lecture des fichiers à travers le disque Windows monté dans WSL, mais on ne l'a pas mesuré à part. Avec Spark, l'écart entre CSV et Parquet reste petit devant la dispersion des mesures : sur un fichier aussi petit, le temps de Spark est surtout celui de la planification et du lancement des tâches, pas celui de la lecture. Ces mesures concernent une agrégation sur un petit fichier en local et ne disent rien du comportement sur un gros volume.
+Le CSV des usagers pèse 1 766 433 octets et le Parquet Snappy 271 900 octets, soit 84,6 % de moins. Avec DuckDB, le Parquet est toujours plus rapide : la médiane baisse de 39 % sous WSL2, elle est plus de 10 fois plus petite sur la VM Linux et environ 27 fois plus petite sur Onyxia. On pense que l'écart entre les séries vient surtout de la lecture des fichiers, à travers le disque Windows monté dans WSL ou le disque réseau du pod, mais on ne l'a pas mesuré à part. Avec Spark, l'écart entre CSV et Parquet reste petit devant la dispersion des mesures : sur un fichier aussi petit, le temps de Spark est surtout celui de la planification et du lancement des tâches, pas celui de la lecture. Ces mesures concernent une agrégation sur un petit fichier en local et ne disent rien du comportement sur un gros volume.
 
 ## Et avec 100 fois plus de données ?
 
@@ -102,4 +108,4 @@ Dans Lieux, 5 valeurs de `pr` et 72 de `pr1` contenaient un espace de milliers, 
 
 Les quatre tables gardent leurs effectifs Bronze. L'audit ne trouve aucune clé manquante ou en double et aucune ligne orpheline. Il relève 4 véhicules sans usager et 2 024 accidents avec plusieurs lignes Lieux, sans conflit de catégorie de route.
 
-Le 11 décembre, nous avons relancé toute la chaîne sous Linux depuis un clone neuf du dépôt, avec les sources téléchargées sur data.gouv.fr : on retrouve les mêmes SHA-256 Bronze, les mêmes tailles Silver et Gold et exactement les mêmes indicateurs. Il reste à faire tourner la chaîne sur Onyxia avec S3.
+Le 11 décembre, nous avons relancé toute la chaîne sous Linux depuis un clone neuf du dépôt, avec les sources téléchargées sur data.gouv.fr : on retrouve les mêmes SHA-256 Bronze, les mêmes tailles Silver et Gold et exactement les mêmes indicateurs. Le même jour sur Onyxia, avec S3, la chaîne complète donne les mêmes effectifs Silver, un Gold de 21 313 octets et l'accord DuckDB-Spark sur les 86 modalités et les 12 métriques.
