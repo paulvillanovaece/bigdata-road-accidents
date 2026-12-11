@@ -1,4 +1,4 @@
-# Framework Big Data — Gr05
+# Framework Big Data — Gr05 - projet road accidents
 
 ## Auteurs
 VILLANOVA Paul · BAOURIR Fayssal
